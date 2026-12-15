@@ -948,7 +948,9 @@ function ThemeCode({ seeds }: { seeds: SoulMarkSeeds | NeonSeeds | GlassSeeds })
         : encodeSeeds(seeds as SoulMarkSeeds);
   const setGlassSeeds = useThemeStore((s) => s.setGlassSeeds);
   const [pasted, setPasted] = useState("");
-  const [copied, setCopied] = useState(false);
+  const [copyState, setCopyState] = useState<"idle" | "copied" | "failed">(
+    "idle",
+  );
   const setNeonSeeds = useThemeStore((s) => s.setNeonSeeds);
   const decoded = pasted ? decodeSeeds(pasted) : null;
   const decodedNeon = pasted ? decodeNeon(pasted) : null;
@@ -961,25 +963,34 @@ function ThemeCode({ seeds }: { seeds: SoulMarkSeeds | NeonSeeds | GlassSeeds })
         hint="Share your Soul Mark, or paste someone else's."
       />
       <div className="flex items-center gap-2">
-        <code className="flex h-8 items-center border border-white/15 bg-ui-sunken px-2 font-mono text-xs text-white">
+        <code className="flex h-8 items-center border border-white/15 bg-ui-sunken px-2 font-mono text-xs text-white select-all">
           {code}
         </code>
         <button
           type="button"
-          onClick={() => {
-            navigator.clipboard?.writeText(code).then(() => {
-              setCopied(true);
-              setTimeout(() => setCopied(false), 1500);
-            });
+          onClick={async () => {
+            // The clipboard can be missing (no secure context) or refused; say so
+            // instead of doing nothing, and leave the code selectable to copy by hand.
+            try {
+              await navigator.clipboard.writeText(code);
+              setCopyState("copied");
+            } catch {
+              setCopyState("failed");
+            }
+            setTimeout(() => setCopyState("idle"), 2500);
           }}
           className="flex h-8 items-center gap-1.5 border border-white/15 px-2.5 text-xs text-white/70 hover:bg-white/[0.06]"
         >
-          {copied ? (
+          {copyState === "copied" ? (
             <CheckIcon className="h-3.5 w-3.5" />
           ) : (
             <CopyIcon className="h-3.5 w-3.5" />
           )}
-          {copied ? "Copied" : "Copy"}
+          {copyState === "copied"
+            ? "Copied"
+            : copyState === "failed"
+              ? "Couldn't copy"
+              : "Copy"}
         </button>
       </div>
       <div className="flex items-center gap-2">
