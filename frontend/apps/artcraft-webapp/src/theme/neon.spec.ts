@@ -107,10 +107,11 @@ describe("Soul Mark: Neon", () => {
       expectReadable(bright, bright.seeds);
       // Above the brightest is held to it.
       expect(composeNeon({ ...NEON_STARTER, strength: 5 }).seeds.strength).toBe(STRENGTH_MAX);
-      // A light page can't take it all: turned down, with a note.
-      const light = composeNeon({ ...NEON_STARTER, background: "#FFFFFF", glow: "#0057FF", accent: "#0057FF", strength: STRENGTH_MAX });
-      expect(light.bloom).toBeLessThan(STRENGTH_MAX);
-      expect(light.notes.map((x) => x.seed)).toContain("strength");
+      // A white glow on a mid-gray page can't take it all: turned down, with a note, still readable.
+      const gray = composeNeon({ ...NEON_STARTER, background: "#2A2A2A", glow: "#FFFFFF", accent: "#FFFFFF", strength: STRENGTH_MAX });
+      expect(gray.bloom).toBeLessThan(STRENGTH_MAX);
+      expect(gray.notes.map((x) => x.seed)).toContain("strength");
+      expectReadable(gray, gray.seeds);
     });
 
     it("off: uses everything as picked and says what falls short", () => {
