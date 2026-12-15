@@ -610,6 +610,7 @@ html[data-gradient] .bg-background {
 }
 html[data-gradient] .bg-ui-panel,
 html[data-gradient] .bg-ui-modal,
+html[data-gradient] .sm-dialog,
 html[data-gradient] .bg-sidebar,
 html[data-gradient] .bg-ui-panel-gradient {
   background-image: var(--st-gradient-panel);
@@ -624,6 +625,7 @@ html[data-gradient] .bg-ui-panel-gradient {
    a picture, video or 3D scene (html[data-workspace], set in theme/workspace.ts: off where an editor draws its own grid, dimmed where it doesn't). */
 html[data-neon] .bg-ui-panel,
 html[data-neon] .bg-ui-modal,
+html[data-neon] .sm-dialog,
 html[data-neon] .bg-sidebar {
   box-shadow:
     0 0 0 1px rgb(var(--st-neon-glow-rgb)),
@@ -757,6 +759,7 @@ html[data-glass] .bg-background {
 }
 html[data-glass] [class*="bg-ui-panel"],
 html[data-glass] [class*="bg-ui-modal"],
+html[data-glass] .sm-dialog,
 html[data-glass] .bg-sidebar,
 html[data-glass] [role="menu"],
 html[data-glass] [role="listbox"],
@@ -772,6 +775,7 @@ html[data-glass] [role="dialog"] {
   html[data-glass] .bg-background,
   html[data-glass] [class*="bg-ui-panel"],
   html[data-glass] [class*="bg-ui-modal"],
+html[data-glass] .sm-dialog,
   html[data-glass] .bg-sidebar,
   html[data-glass] [role="menu"],
   html[data-glass] [role="listbox"],
@@ -808,4 +812,13 @@ html[data-glass][data-glass-thin][data-glass-match][data-glass-workspace="edit-3
 }
 html[data-glass][data-glass-thin][data-glass-match][data-glass-workspace="edit-3d"] canvas {
   filter: drop-shadow(0 0 0.6px rgb(var(--glass-line-rgb) / 0.9)) drop-shadow(0 0 0.6px rgb(var(--glass-line-rgb) / 0.6));
+}
+
+/* Dialogs some pages draw in a control color (the 3D editor's "Start a new scene") carry
+   .sm-dialog, so the theme dresses them as dialogs (above). Behind any dialog whose shade is
+   marked .sm-scrim, a Soul Mark theme shades with its own page color, lighter than ArtCraft's
+   80% black, so the fade and glow still show around the dialog. Text sits on the dialog, never
+   on the shade. */
+html:is([data-theme="soul-mark"], [data-theme="gradients"], [data-theme="neon"]) .sm-scrim.sm-scrim {
+  background-color: rgb(var(--st-bg-rgb) / 0.55) !important;
 }

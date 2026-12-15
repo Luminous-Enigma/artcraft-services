@@ -22,9 +22,9 @@ export function SceneSplashModal({
     <Modal
       isOpen={isOpen}
       onClose={close}
-      className="w-full max-w-3xl overflow-hidden border border-white/15 bg-ui-controls p-0"
+      className="sm-dialog w-full max-w-3xl overflow-hidden border border-white/15 bg-ui-controls p-0"
       childPadding={false}
-      backdropClassName="!bg-black/80"
+      backdropClassName="sm-scrim !bg-black/80"
       closeOnOutsideClick
       showClose
       accessibleTitle="Start a new scene"

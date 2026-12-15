@@ -1173,14 +1173,14 @@ function NeonControls() {
       <div className="flex flex-col gap-2">
         <Label
           title="Glow strength"
-          hint="How far the glow blooms around panels and buttons, and how bright the grid is."
+          hint="How far the glow blooms around panels and buttons, and how bright the grid is. Past the middle it goes brighter than full, as far as text stays readable."
         />
         <div className="flex items-center gap-3">
           <span className="text-xs text-white/60">A line</span>
           <input
             type="range"
             min={0}
-            max={100}
+            max={200}
             value={Math.round(seeds.strength * 100)}
             onChange={(e) =>
               setSeeds({ strength: Number(e.target.value) / 100 })
@@ -1188,7 +1188,7 @@ function NeonControls() {
             aria-label="Glow strength"
             className="flex-1 accent-primary"
           />
-          <span className="text-xs text-white/60">Bright</span>
+          <span className="text-xs text-white/60">Brightest</span>
         </div>
       </div>
       <div className="flex items-start justify-between gap-4">

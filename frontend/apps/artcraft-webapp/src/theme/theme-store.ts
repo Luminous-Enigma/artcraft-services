@@ -15,7 +15,7 @@ import {
   sanitizeGlassSeeds,
   type SoulMarkGlass,
 } from "./glass";
-import { applyGlass, clearGlass } from "./glass-adapter";
+import { applyGlass, clearGlass, setSceneLines } from "./glass-adapter";
 import { GRADIENT_STARTER } from "./presets";
 import {
   composeSoulMark,
@@ -241,6 +241,7 @@ function applyNeon(root: HTMLElement, neon: SoulMarkNeon) {
   if (neon.text) root.dataset.neonText = "on";
   if (neon.menuGrid > 0) root.dataset.neonMenuGrid = "on";
   if (neon.mark.gradient) root.dataset.gradient = neon.mark.gradient.shape;
+  setSceneLines(neon.glow);
   const vars = { ...cssVariables(neon.mark), ...neonVariables(neon) };
   for (const [name, value] of Object.entries(vars)) {
     root.style.setProperty(name, value);

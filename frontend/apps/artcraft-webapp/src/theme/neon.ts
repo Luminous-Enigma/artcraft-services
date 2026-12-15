@@ -36,6 +36,12 @@ import {
 export const BLOOM_MAX = 0.22;
 /** How much of the glow color a grid line is at full strength. */
 export const GRID_MAX = 0.14;
+/**
+ * The strongest strength: 1 is the full glow and grid as they always were; above 1, up to this,
+ * they go brighter (the owner's ask, 15 Dec 2026). The guard still turns them down wherever
+ * text would stop reading, so a higher strength never costs readability.
+ */
+export const STRENGTH_MAX = 2;
 /** The steps the guard takes when it turns the bloom or the grid down. */
 const TURN_DOWN_STEP = 0.05;
 /** Glowing text, guard on: how far text is tinted toward the glow, and the strongest halo tried. */
@@ -47,7 +53,7 @@ export const TEXT_GLOW_FULL = { tint: 0.45, halo: 0.8 };
 export interface NeonSeeds extends SoulMarkSeeds {
   /** The neon color: outlines, the bloom around panels and buttons, and the grid. */
   glow: Hex;
-  /** How strong the bloom and grid are, 0 (a plain line) to 1. Default 0.6. */
+  /** How strong the bloom and grid are, 0 (a plain line) to 2 (brightest; 1 is full). Default 0.6. */
   strength: number;
   /** A faint grid behind the page, like a blueprint or a 3D workspace. */
   grid: boolean;
@@ -103,7 +109,7 @@ export function sanitizeNeonSeeds(raw: unknown): NeonSeeds {
   const base = sanitizeSeeds({ ...NEON_STARTER, ...(raw as object) });
   const { color3: _c3, shape: _shape, ...rest } = base;
   const strength =
-    typeof r.strength === "number" && Number.isFinite(r.strength) ? Math.min(1, Math.max(0, r.strength)) : NEON_STARTER.strength;
+    typeof r.strength === "number" && Number.isFinite(r.strength) ? Math.min(STRENGTH_MAX, Math.max(0, r.strength)) : NEON_STARTER.strength;
   return {
     ...rest,
     // A Neon fade runs top to bottom with two colors, like a blueprint.
@@ -145,9 +151,14 @@ export function composeNeon(raw: NeonSeeds): SoulMarkNeon {
     shortfalls.push({ label: "Neon outlines", ratio: worstOutline(glow), floor: NON_TEXT });
   }
 
-  // 2. The bloom tints the page beside panels and buttons; text there must still read.
+  // 2. The bloom tints the page beside panels and buttons; text there must still read. Up to full
+  // strength (1) captions stay as the base theme drew them. Above it, captions may be drawn stronger
+  // (down to MIN_TEXT_FADE) to make room for the brighter glow, as the menu grid does.
+  const baseFade = Math.min(...pages.map((p) => p.textFade));
+  const clearsAt = (s: number, max: number) =>
+    textClears(pages, glow, s * max, s > 1 + 1e-9 ? MIN_TEXT_FADE : baseFade);
   const wantBloom = seeds.strength;
-  const bloom = fit(wantBloom, (s) => textClears(pages, glow, s * BLOOM_MAX), seeds.guard);
+  const bloom = fit(wantBloom, (s) => clearsAt(s, BLOOM_MAX), seeds.guard);
   if (bloom.used < wantBloom) {
     notes.push({
       kind: "adjusted",
@@ -163,7 +174,7 @@ export function composeNeon(raw: NeonSeeds): SoulMarkNeon {
 
   // 3. The grid runs behind text; text on a grid line must still read.
   const wantGrid = seeds.grid ? seeds.strength : 0;
-  const grid = fit(wantGrid, (s) => textClears(pages, glow, s * GRID_MAX), seeds.guard);
+  const grid = fit(wantGrid, (s) => clearsAt(s, GRID_MAX), seeds.guard);
   if (grid.used < wantGrid) {
     notes.push({
       kind: "adjusted",
@@ -177,8 +188,19 @@ export function composeNeon(raw: NeonSeeds): SoulMarkNeon {
     shortfalls.push({ label: "Text over the grid", ...worstText(pages, glow, wantGrid * GRID_MAX) });
   }
 
+  // 3b. Above full strength: the captions as strong as the brighter glow and grid need, no stronger.
+  let pageFade = baseFade;
+  if (seeds.guard && (bloom.used > 1 + 1e-9 || grid.used > 1 + 1e-9)) {
+    const ok = (f: number) => textClears(pages, glow, bloom.used * BLOOM_MAX, f) && textClears(pages, glow, grid.used * GRID_MAX, f);
+    if (!ok(baseFade)) {
+      let lo = MIN_TEXT_FADE, hi = baseFade; // ok(lo), !ok(hi)
+      while (hi - lo > 0.005) { const mid = (lo + hi) / 2; if (ok(mid)) lo = mid; else hi = mid; }
+      pageFade = Math.floor(lo * 1000) / 1000;
+    }
+  }
+
   // 4. Glowing text and the grid on menus, measured together with everything they sit on.
-  const extras = composeGlowingText(seeds, mark, pages, glow, bloom.used, grid.used, notes, shortfalls);
+  const extras = composeGlowingText(seeds, mark, pages, glow, bloom.used, grid.used, notes, shortfalls, pageFade);
 
   return { seeds, mark, glow, bloom: bloom.used, grid: grid.used, ...extras, notes, shortfalls };
 }
@@ -200,11 +222,20 @@ function composeGlowingText(
   grid: number,
   notes: NeonNote[],
   shortfalls: Shortfall[],
+  pageFade: number,
 ): Pick<SoulMarkNeon, "text" | "menuGrid" | "textFade"> {
   const wantMenu = seeds.menuGrid && grid > 0 ? grid * GRID_MAX : 0;
-  if (!seeds.textGlow && wantMenu === 0) return { text: null, menuGrid: 0, textFade: null };
+  const themeFade = Math.min(...pages.map((p) => p.textFade));
+  const strongerCaptions = () => {
+    if (pageFade >= themeFade - 1e-9) return null;
+    notes.push({ kind: "adjusted", seed: "text", chosen: pct(themeFade), used: pct(pageFade),
+      message: "Captions and hints drawn stronger to make room for the brighter glow and grid, so they stay readable." });
+    return pageFade;
+  };
+  if (!seeds.textGlow && wantMenu === 0) return { text: null, menuGrid: 0, textFade: strongerCaptions() };
   const under = Math.max(bloom * BLOOM_MAX, grid * GRID_MAX);
-  const baseFade = Math.min(...pages.map((p) => p.textFade));
+  // Captions start where the brighter glow and grid left them (the theme's own below full strength).
+  const baseFade = pageFade;
   // Filled buttons keep their own labels, untinted and without a halo (apps leave them out of the
   // glow), so they aren't part of this measurement.
   const ok = (o: GlowParts) => glowMeasurements(pages, glow, under, o).every((m) => m.ratio >= m.floor - 1e-9);
@@ -255,11 +286,11 @@ function composeGlowingText(
     }
   }
   const fade = fadeFor(parts) ?? baseFade;
-  if (fade < baseFade - 1e-9) {
-    notes.push({ kind: "adjusted", seed: "text", chosen: pct(baseFade), used: pct(fade),
+  if (fade < themeFade - 1e-9) {
+    notes.push({ kind: "adjusted", seed: "text", chosen: pct(themeFade), used: pct(fade),
       message: "Captions and hints drawn stronger to make room for the glowing text and grid, so they stay readable." });
   }
-  return { text, menuGrid: menu, textFade: fade < baseFade - 1e-9 ? fade : null };
+  return { text, menuGrid: menu, textFade: fade < themeFade - 1e-9 ? fade : null };
 }
 
 interface GlowParts {
@@ -329,7 +360,7 @@ export function neonVariables(n: SoulMarkNeon): Record<string, string> {
 }
 
 /**
- * A short code for sharing: SM3-<background>-<fade color or x>-<accent>-<glow>-<strength 0-100>-
+ * A short code for sharing: SM3-<background>-<fade color or x>-<accent>-<glow>-<strength 0-200>-
  * <g|n for grid>-<tint 0-100>-<tone>, then -t for glowing text and -m for the grid on menus when
  * they're on, and -open on the end when the guard is off.
  */
@@ -375,8 +406,9 @@ export function decodeNeon(code: string): NeonSeeds | null {
   });
 }
 
-function textClears(pages: SoulMarkTokens[], glow: Hex, amount: number): boolean {
-  return neonTextMeasurements(pages, glow, amount).every((m) => m.ratio >= m.floor - 1e-9);
+function textClears(pages: SoulMarkTokens[], glow: Hex, amount: number, fade?: number): boolean {
+  const at = fade === undefined ? pages : pages.map((t) => ({ ...t, textFade: Math.min(t.textFade, fade) }));
+  return neonTextMeasurements(at, glow, amount).every((m) => m.ratio >= m.floor - 1e-9);
 }
 
 function worstText(pages: SoulMarkTokens[], glow: Hex, amount: number): { ratio: number; floor: number } {
