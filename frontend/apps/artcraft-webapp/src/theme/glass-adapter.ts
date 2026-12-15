@@ -91,7 +91,9 @@ export async function saveCustomPicture(file: File): Promise<void> {
   }
 }
 
-function setSceneLines(color: string | null) {
+/** The 3D editor's guide-line color (its floor grid and camera), or null for its own white. Glass
+ * sets it for dark lines; Neon sets it to the glow, so the 3D floor glows like the page grid. */
+export function setSceneLines(color: string | null) {
   const root = document.documentElement;
   const want = color ?? undefined;
   if (root.dataset.sceneLines === want) return;
@@ -226,20 +228,26 @@ function hexOf(r: number, g: number, b: number): Hex {
 
 /**
  * 3D: while Glass is on, the scene's own background is cleared to see-through, so the grid, floor
- * lines and objects keep their full strength over the glass behind them. WebGL contexts are asked
- * for an alpha channel, and clears are made transparent on /edit-3d only while Glass is on.
+ * lines and objects keep their full strength over the glass behind them. Neon does the same, so its
+ * page and fade show behind the 3D floor as on every other page. WebGL contexts are asked for an
+ * alpha channel, and clears are made transparent on /edit-3d only while Glass or Neon is on.
  */
+function seeThroughTheme(): boolean {
+  const root = document.documentElement;
+  return root.hasAttribute("data-glass") || root.hasAttribute("data-neon");
+}
+
 if (typeof window !== "undefined") {
   const getContext = HTMLCanvasElement.prototype.getContext;
   HTMLCanvasElement.prototype.getContext = function (this: HTMLCanvasElement, type: string, attrs?: unknown) {
-    // Only while Glass is on: every other theme's canvases are created exactly as before.
-    const webgl = (type === "webgl" || type === "webgl2") && document.documentElement.hasAttribute("data-glass");
+    // Only while Glass or Neon is on: every other theme's canvases are created exactly as before.
+    const webgl = (type === "webgl" || type === "webgl2") && seeThroughTheme();
     const ctx = (getContext as (t: string, a?: unknown) => unknown).call(this, type, webgl ? { ...(attrs as object), alpha: true, premultipliedAlpha: true } : attrs);
     if (webgl && ctx && !(ctx as { __glassClear?: boolean }).__glassClear) {
       const gl = ctx as WebGLRenderingContext & { __glassClear?: boolean };
       const clearColor = gl.clearColor.bind(gl);
       gl.clearColor = (r, g, b, a) => {
-        const see = document.documentElement.hasAttribute("data-glass") && window.location.pathname.startsWith("/edit-3d");
+        const see = seeThroughTheme() && window.location.pathname.startsWith("/edit-3d");
         return see ? clearColor(0, 0, 0, 0) : clearColor(r, g, b, a);
       };
       gl.__glassClear = true;

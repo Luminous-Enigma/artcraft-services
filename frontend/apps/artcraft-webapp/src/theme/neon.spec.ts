@@ -6,6 +6,7 @@ import {
   composeNeon,
   glowMeasurements,
   decodeNeon,
+  STRENGTH_MAX,
   encodeNeon,
   GRID_MAX,
   NEON_STARTER,
@@ -20,7 +21,7 @@ import { MIN_TEXT_FADE, NON_TEXT } from "./soul-mark";
 
 describe("Soul Mark: Neon", () => {
   // One test per page, each letting the runner catch up first; together they cover
-  // 8 pages × 7 glows × 7 accents × grid on and off × 3 strengths.
+  // 8 pages × 7 glows × 7 accents × grid on and off × 4 strengths (up to the brightest, 2).
   describe("the readability sweep: glow stands out, text clears beside the glow and over the grid", () => {
     const pages: [string, Pick<NeonSeeds, "background" | "color2">][] = [
       ...NEON_BACKGROUNDS.map(([name, background]): [string, Pick<NeonSeeds, "background">] => [name, { background }]),
@@ -37,12 +38,12 @@ describe("Soul Mark: Neon", () => {
         for (const [, glow] of NEON_GLOWS)
           for (const [, accent] of NEON_GLOWS)
             for (const grid of [true, false])
-              for (const strength of [0.3, 0.6, 1]) {
+              for (const strength of [0.3, 0.6, 1, STRENGTH_MAX]) {
                 const seeds = { ...NEON_STARTER, ...page, glow, accent, grid, strength };
                 expectReadable(composeNeon(seeds), seeds);
                 checked++;
               }
-        expect(checked).toBe(7 * 7 * 2 * 3);
+        expect(checked).toBe(7 * 7 * 2 * 4);
       }, 300_000);
   });
 
@@ -95,6 +96,22 @@ describe("Soul Mark: Neon", () => {
       const n = composeNeon(light);
       expect(n.bloom).toBeLessThan(1);
       expectReadable(n, light);
+    });
+
+    it("goes brighter than full strength where text still reads, and says where it can't", () => {
+      // Blueprint at the brightest: a stronger glow and grid than at full strength (1).
+      const full = composeNeon({ ...NEON_STARTER, strength: 1 });
+      const bright = composeNeon({ ...NEON_STARTER, strength: STRENGTH_MAX });
+      expect(bright.bloom).toBeGreaterThan(full.bloom);
+      expect(bright.grid).toBeGreaterThan(full.grid);
+      expectReadable(bright, bright.seeds);
+      // Above the brightest is held to it.
+      expect(composeNeon({ ...NEON_STARTER, strength: 5 }).seeds.strength).toBe(STRENGTH_MAX);
+      // A white glow on a mid-gray page can't take it all: turned down, with a note, still readable.
+      const gray = composeNeon({ ...NEON_STARTER, background: "#2A2A2A", glow: "#FFFFFF", accent: "#FFFFFF", strength: STRENGTH_MAX });
+      expect(gray.bloom).toBeLessThan(STRENGTH_MAX);
+      expect(gray.notes.map((x) => x.seed)).toContain("strength");
+      expectReadable(gray, gray.seeds);
     });
 
     it("off: uses everything as picked and says what falls short", () => {
@@ -169,7 +186,7 @@ describe("Soul Mark: Neon", () => {
 
   describe("theme codes", () => {
     it("round-trip every signature and the starter", () => {
-      for (const s of [NEON_STARTER, ...NEON_SIGNATURES]) {
+      for (const s of [NEON_STARTER, { ...NEON_STARTER, strength: STRENGTH_MAX }, ...NEON_SIGNATURES]) {
         const { name: _n, ...seeds } = s as NeonSeeds & { name?: string };
         const code = encodeNeon(seeds);
         expect(code).toMatch(/^SM3-/);
@@ -212,7 +229,9 @@ describe("Soul Mark: Neon", () => {
 function expectReadable(n: SoulMarkNeon, seeds: Partial<NeonSeeds>) {
   const label = JSON.stringify(seeds);
   expect(n.shortfalls, label).toEqual([]);
-  const pages = pageTokens(n.mark);
+  // Captions as they ship: drawn stronger when the theme says so (--st-text-fade).
+  const fade = n.textFade;
+  const pages = pageTokens(n.mark).map((t) => (fade === null ? t : { ...t, textFade: Math.min(t.textFade, fade) }));
   for (const t of pages) {
     for (const surface of [t.bg, t.panel]) {
       expect(contrastRatio(n.glow, surface), `${label} glow on ${surface}`).toBeGreaterThanOrEqual(NON_TEXT - 1e-9);
