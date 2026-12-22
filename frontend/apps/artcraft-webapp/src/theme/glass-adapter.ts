@@ -1,6 +1,7 @@
 import { contrastRatio, type Hex, mix } from "./contrast";
 import { type SoulMarkGlass, glassVariables } from "./glass";
 import { GLASS_PICTURES } from "./glass-presets";
+import { packPictureUrl } from "./pack-store";
 import { AA, cssVariables } from "./soul-mark";
 import { workspaceGrid } from "./workspace";
 
@@ -54,6 +55,9 @@ function pictureCss(id: string): string {
     }
     id = "quartz";
   }
+  // A picture from the downloaded theme pack comes first; every file was checked against its sha256.
+  const packed = packPictureUrl(id);
+  if (packed) return `url("${packed}")`;
   const p = GLASS_PICTURES.find((x) => x.id === id);
   if (p?.kind === "fade" && p.colors) return `linear-gradient(to bottom, ${p.colors.join(", ")})`;
   return `url("/glass/${p ? p.id : "quartz"}.jpg")`;

@@ -236,6 +236,26 @@ is also checked to be used exactly as shown.
 
 ---
 
+## New pictures and looks, with no app update
+
+Soul Mark Themes publishes **theme packs**: new Glass pictures and ready-made
+looks, as a release named `pack-v1.1.0` and so on. Settings › Appearance ›
+Theme pack says which pack is in use, checks once a day (or when you click
+Check for updates), and shows what's new and how big it is. Nothing downloads
+until you click Download.
+
+A pack holds only pictures and theme codes, never code. Before it is used,
+every file's size and sha256 are checked against the pack's list; one wrong
+byte and nothing changes. The pack is kept on this device (IndexedDB), and
+"Use the built-in pack" removes it. The steps are Soul Mark's own `packs.ts`;
+`pack-store.ts` only stores the pack and says what the panel shows.
+
+A new **engine** (a new theme family, or a change to how colors are worked
+out) comes with an ArtCraft update instead; the panel says when one is out.
+These files are an exact copy of engine 2.0.0: `SOURCE.md` lists each file's
+sha256 and links back to [Soul Mark Themes](https://github.com/Luminous-Enigma/Soul-Mark-Themes),
+where you can see how it's doing and what's next.
+
 ## Taking it to your own project
 
 You need four things, and none of them are ArtCraft-specific:

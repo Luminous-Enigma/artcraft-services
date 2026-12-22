@@ -57,6 +57,14 @@ import {
 } from "../../theme/glass";
 import { GLASS_PICTURES, GLASS_SIGNATURES } from "../../theme/glass-presets";
 import { CUSTOM_PICTURE_KEY, saveCustomPicture } from "../../theme/glass-adapter";
+import { needsNewerEngine, SOUL_MARK_REPO_URL } from "../../theme/packs";
+import {
+  BUILT_IN_PACK,
+  familyOfCode,
+  packMegabytes,
+  packPictureUrl,
+  usePackStore,
+} from "../../theme/pack-store";
 import {
   type ThemeMode,
   useGlassMark,
@@ -107,6 +115,160 @@ export function AppearanceSection() {
       {mode === "gradients" && <SoulMarkControls kind="gradient" />}
       {mode === "neon" && <NeonControls />}
       {mode === "glass" && <GlassControls />}
+      <ThemePack />
+    </div>
+  );
+}
+
+/** "1 picture", "3 pictures". */
+function count(n: number, word: string): string {
+  return `${n} ${word}${n === 1 ? "" : "s"}`;
+}
+
+/**
+ * Theme pack: new Glass pictures and looks from Soul Mark Themes, with no app
+ * update. Says which pack is in use, checks when asked (and quietly once a
+ * day), shows what's new and its size, and downloads only on Download. Every
+ * file is checked against its sha256 before the pack is used.
+ */
+function ThemePack() {
+  const installed = usePackStore((s) => s.installed);
+  const status = usePackStore((s) => s.status);
+  const engine = usePackStore((s) => s.newerEngine);
+  const check = usePackStore((s) => s.check);
+  const download = usePackStore((s) => s.download);
+  const remove = usePackStore((s) => s.remove);
+  const setMode = useThemeStore((s) => s.setMode);
+  const setSeeds = useThemeStore((s) => s.setSeeds);
+  const setGradientSeeds = useThemeStore((s) => s.setGradientSeeds);
+  const setNeonSeeds = useThemeStore((s) => s.setNeonSeeds);
+  const setGlassSeeds = useThemeStore((s) => s.setGlassSeeds);
+  useEffect(() => {
+    void check(false);
+  }, [check]);
+
+  const version = installed?.manifest.version;
+  const looks = installed?.manifest.looks ?? [];
+  const later = looks.filter((l) => !familyOfCode(l.code)).length;
+  const busy = status.kind === "checking" || status.kind === "downloading";
+  const applyLook = (code: string) => {
+    const glass = decodeGlass(code);
+    const neon = decodeNeon(code);
+    const solid = decodeSeeds(code);
+    if (glass) {
+      setGlassSeeds(glass);
+      setMode("glass");
+    } else if (neon) {
+      setNeonSeeds(neon);
+      setMode("neon");
+    } else if (solid && themeForSeeds(solid) === "gradients") {
+      setGradientSeeds(solid);
+      setMode("gradients");
+    } else if (solid) {
+      setSeeds(solid);
+      setMode("soul-mark");
+    }
+  };
+  const button =
+    "flex h-8 items-center border border-white/15 px-2.5 text-xs text-white/70 enabled:hover:bg-white/[0.06] disabled:opacity-40";
+
+  return (
+    <div className="flex flex-col gap-2 border-t border-white/15 pt-4">
+      <Label
+        title="Theme pack"
+        hint="New Glass pictures and Soul Mark looks from Soul Mark Themes, with no app update. Nothing downloads until you click Download."
+      />
+      <p className="text-sm">
+        {version ? `Theme pack ${version}` : `Theme pack ${BUILT_IN_PACK}, built in`}
+      </p>
+      {status.kind === "checking" && <p className="text-xs opacity-70">Checking…</p>}
+      {status.kind === "up-to-date" && (
+        <p className="text-xs opacity-70">You have the newest theme pack.</p>
+      )}
+      {status.kind === "available" && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-sm font-semibold text-primary">
+            Theme pack {status.manifest.version} is out.
+          </p>
+          {(status.manifest.notes || status.notes) && (
+            <p className="text-xs opacity-80">{status.manifest.notes || status.notes}</p>
+          )}
+          <p className="text-xs opacity-70">
+            {count(status.manifest.pictures.length, "picture")},{" "}
+            {count(status.manifest.looks.length, "look")}, up to{" "}
+            {packMegabytes(status.manifest)} MB.
+          </p>
+          {needsNewerEngine(status.manifest) && (
+            <p className="text-xs opacity-70">
+              Some of it needs the next ArtCraft update; the rest works now.
+            </p>
+          )}
+          <div>
+            <button type="button" onClick={() => void download()} className={button}>
+              Download
+            </button>
+          </div>
+        </div>
+      )}
+      {status.kind === "downloading" && (
+        <p className="text-xs opacity-70">
+          Downloading {status.done} of {status.total}…
+        </p>
+      )}
+      {status.kind === "installed" && (
+        <p className="text-xs opacity-70">
+          Theme pack {status.version} is in. Its pictures are in Glass, and its looks are below.
+        </p>
+      )}
+      {status.kind === "failed" && <p className="text-xs opacity-80">{status.message}</p>}
+      {looks.length > 0 && (
+        <div className="flex flex-col gap-1.5">
+          <p className="text-xs opacity-70">New in theme pack {version}</p>
+          <div className="flex flex-wrap gap-2">
+            {looks
+              .filter((l) => familyOfCode(l.code))
+              .map((l) => (
+                <button
+                  key={l.name}
+                  type="button"
+                  onClick={() => applyLook(l.code)}
+                  className="rounded-[3px] border border-white/15 px-3 py-1.5 text-xs text-white/80 transition-colors hover:bg-white/10"
+                >
+                  {l.name}
+                </button>
+              ))}
+          </div>
+        </div>
+      )}
+      {later > 0 && (
+        <p className="text-xs opacity-70">
+          {later === 1 ? "1 look in this pack needs" : `${later} looks in this pack need`}{" "}
+          the next ArtCraft update.
+        </p>
+      )}
+      {engine && (
+        <p className="text-xs opacity-70">
+          Soul Mark engine {engine.version} is out. It comes with the next ArtCraft update.
+        </p>
+      )}
+      <div className="flex flex-wrap items-center gap-2">
+        <button type="button" disabled={busy} onClick={() => void check(true)} className={button}>
+          Check for updates
+        </button>
+        {version && (
+          <button type="button" disabled={busy} onClick={() => void remove()} className={button}>
+            Use the built-in pack
+          </button>
+        )}
+        <a
+          href={SOUL_MARK_REPO_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="text-xs text-white/70 underline underline-offset-2 hover:text-white"
+        >
+          Soul Mark Themes on GitHub: what's new and what's next
+        </a>
+      </div>
     </div>
   );
 }
@@ -1359,6 +1521,8 @@ function AboutNeon() {
 
 /** What a picture looks like in a small swatch: a fade as its gradient, a starter as its file. */
 function pictureSwatch(id: string): string {
+  const packed = packPictureUrl(id);
+  if (packed) return `center / cover url("${packed}")`;
   const p = GLASS_PICTURES.find((x) => x.id === id);
   if (p?.kind === "fade" && p.colors) return gradientCss("vertical", p.colors);
   if (id === "custom") return "linear-gradient(135deg, #9aa4b2, #3b4250)";
@@ -1573,6 +1737,11 @@ function Slider({
 /** The starter pictures and fades, plus the person's own, fitted to their screen. */
 function PicturePicker({ picture, onPick }: { picture: string; onPick: (id: string) => void }) {
   const [error, setError] = useState("");
+  // The downloaded theme pack's new pictures, after Glass's own.
+  const pack = usePackStore((s) => s.installed);
+  const packPictures = (pack?.manifest.pictures ?? [])
+    .filter((p) => !GLASS_PICTURES.some((g) => g.id === p.id))
+    .map((p) => ({ id: p.id, name: p.name }));
   const [hasOwn, setHasOwn] = useState(() => {
     try {
       return !!localStorage.getItem(CUSTOM_PICTURE_KEY);
@@ -1587,7 +1756,7 @@ function PicturePicker({ picture, onPick }: { picture: string; onPick: (id: stri
         hint="What the glass sits over. Any picture works: the text is checked against the darkest and lightest thing behind the glass, so it never depends on the picture."
       />
       <div className="flex flex-wrap gap-1.5">
-        {[...GLASS_PICTURES, ...(hasOwn ? [{ id: "custom", name: "Yours" }] : [])].map((p) => (
+        {[...GLASS_PICTURES, ...packPictures, ...(hasOwn ? [{ id: "custom", name: "Yours" }] : [])].map((p) => (
           <button
             key={p.id}
             type="button"

@@ -64,7 +64,7 @@ export interface GlassSeeds {
   frostOn: boolean;
   /** Transparency: how much of the picture the stacked glass's own fill covers, 0 to 1. Default 0.09. */
   transparency: number;
-  /** Transparency linked to Frost: it applies only while frosted. On by default. */
+  /** Transparency linked to Frost: it applies only while the Frost switch is on. On by default. */
   linked: boolean;
   /** Darkened: a smoky tint, 0 to 100, like transition lenses but chosen. */
   darkened: number;
@@ -97,7 +97,7 @@ export interface SoulMarkGlass {
   stackedFill: number;
   /** Glass straight over work: as much as the page and the menu cover together. */
   overWorkFill: number;
-  /** Whether Transparency thins the stacked glass now (linked: only while frosted). */
+  /** Whether Transparency thins the stacked glass now (linked: only while the Frost switch is on). */
   thin: boolean;
   /** Blur in CSS pixels. */
   blur: number;
@@ -159,7 +159,9 @@ export function composeGlass(raw: GlassSeeds): SoulMarkGlass {
   const notes: GlassNote[] = [];
   const shortfalls: Shortfall[] = [...mark.shortfalls];
   const frosted = seeds.frostOn && seeds.frost > 0;
-  const thin = !seeds.linked || frosted;
+  // Linked, Transparency follows the Frost switch, not its amount: with Frost on at 0 the glass is
+  // clear but Transparency still applies (owner, 1 Dec 2026: it "stopped working" at Frost 0).
+  const thin = !seeds.linked || seeds.frostOn;
 
   // 1. The page glass: the least fill that keeps every text readable, faded captions strengthened
   //    first. Guard off: the fill as picked.
