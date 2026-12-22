@@ -1,7 +1,7 @@
 # Soul Mark engine (copy)
 
 Soul Mark engine **2.0.0**, copied unchanged from [Soul Mark Themes](https://github.com/Luminous-Enigma/Soul-Mark-Themes)
-(`soul-mark/v2`, commit `ec4e99e8c7f968450fff34ae8596656ec882f411`). Release: https://github.com/Luminous-Enigma/Soul-Mark-Themes/releases/tag/engine-v2.0.0
+(`soul-mark/v2`, commit `13b96732224d834de8661751930c73b710c4e912`). Release: https://github.com/Luminous-Enigma/Soul-Mark-Themes/releases/tag/engine-v2.0.0
 MIT license.
 
 **Never edit these files here.** Change Soul Mark Themes first, then copy again:
