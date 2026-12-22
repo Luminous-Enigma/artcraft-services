@@ -15,8 +15,9 @@ import {
   sanitizeGlassSeeds,
   type SoulMarkGlass,
 } from "./glass";
-import { applyGlass, clearGlass } from "./glass-adapter";
+import { applyGlass, clearGlass, setSceneLines } from "./glass-adapter";
 import { GRADIENT_STARTER } from "./presets";
+import { usePackStore } from "./pack-store";
 import {
   composeSoulMark,
   cssVariables,
@@ -241,6 +242,7 @@ function applyNeon(root: HTMLElement, neon: SoulMarkNeon) {
   if (neon.text) root.dataset.neonText = "on";
   if (neon.menuGrid > 0) root.dataset.neonMenuGrid = "on";
   if (neon.mark.gradient) root.dataset.gradient = neon.mark.gradient.shape;
+  setSceneLines(neon.glow);
   const vars = { ...cssVariables(neon.mark), ...neonVariables(neon) };
   for (const [name, value] of Object.entries(vars)) {
     root.style.setProperty(name, value);
@@ -252,6 +254,13 @@ function applyNeon(root: HTMLElement, neon: SoulMarkNeon) {
 export function startTheming() {
   const s = useThemeStore.getState();
   applyTheme(s.mode, activeSeeds(s));
+  // A downloaded theme pack's pictures load a moment later; draw again when they do.
+  void usePackStore.getState().load();
+  usePackStore.subscribe((p, prev) => {
+    if (p.installed === prev.installed) return;
+    const now = useThemeStore.getState();
+    applyTheme(now.mode, activeSeeds(now));
+  });
   useThemeStore.subscribe((s, prev) => {
     const seeds = activeSeeds(s);
     if (s.mode !== prev.mode || seeds !== activeSeeds(prev))

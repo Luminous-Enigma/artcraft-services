@@ -55,6 +55,13 @@ describe("Soul Mark: Glass", () => {
       expect(g.stackedFill).toBe(g.fill);
     });
 
+    it("linked, with the Frost switch on at 0: Transparency still applies (the glass is just clear)", () => {
+      const g = composeGlass({ ...GLASS_STARTER, linked: true, frost: 0, frostOn: true, transparency: 0.09 });
+      expect(g.thin).toBe(true);
+      expect(g.blur).toBe(0);
+      expect(g.stackedFill).toBeLessThan(g.fill);
+    });
+
     it("unlinked: Transparency applies at Frost 0 too", () => {
       const g = composeGlass({ ...GLASS_STARTER, linked: false, frost: 0, frostOn: false });
       expect(g.thin).toBe(true);
